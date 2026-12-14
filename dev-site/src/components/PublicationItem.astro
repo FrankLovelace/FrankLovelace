@@ -14,6 +14,7 @@ const statusLabel = {
   preprint: dict.pubs.statusPreprint,
   published: dict.pubs.statusPublished,
 }[pub.status];
+const blurb = pub.blurb[locale];
 ---
 
 <article class="pub reveal">
@@ -23,7 +24,7 @@ const statusLabel = {
     {pub.venue && <span>{pub.venue}</span>}
   </div>
   <h3>{pub.title[locale]}</h3>
-  <p>{pub.blurb[locale]}</p>
+  <p class="tone-text" data-formal={blurb.formal} data-casual={blurb.casual}>{blurb.formal}</p>
   {
     pub.links && (
       <div class="pub__links">

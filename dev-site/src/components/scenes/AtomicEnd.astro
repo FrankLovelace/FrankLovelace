@@ -13,9 +13,9 @@ const dict = t(locale);
 
 <section
   class="scene atomic zone-gray noise"
-  id="level-3"
+  id="level-4"
   data-scene
-  data-level="3"
+  data-level="4"
   data-mag="10000000"
   data-zone="gray"
 >
@@ -26,7 +26,13 @@ const dict = t(locale);
     <div>
       <span class="lens-tag reveal">{dict.pubs.lensTag}</span>
       <h2 class="reveal">{dict.pubs.title}</h2>
-      <p class="subtitle reveal">{dict.pubs.subtitle}</p>
+      <p
+        class="subtitle reveal tone-text"
+        data-formal={dict.pubs.subtitle.formal}
+        data-casual={dict.pubs.subtitle.casual}
+      >
+        {dict.pubs.subtitle.formal}
+      </p>
       <div class="pub-list">
         {publications.map((pub) => <PublicationItem locale={locale} pub={pub} />)}
       </div>
@@ -35,21 +41,45 @@ const dict = t(locale);
     <div class="side-col">
       <div class="worlds-wrap reveal">
         <h2>{dict.worlds.title}</h2>
-        <p class="subtitle">{dict.worlds.blurb}</p>
+        <p
+          class="subtitle tone-text"
+          data-formal={dict.worlds.blurb.formal}
+          data-casual={dict.worlds.blurb.casual}
+        >
+          {dict.worlds.blurb.formal}
+        </p>
         <div class="worlds" style="margin-top:14px">
           <a class="world" href={worlds.art.url} target="_blank" rel="noopener noreferrer">
             <h3>{dict.worlds.artTitle} <span class="go">{dict.worlds.visit} ↗</span></h3>
-            <p>{dict.worlds.artDesc}</p>
+            <p
+              class="tone-text"
+              data-formal={dict.worlds.artDesc.formal}
+              data-casual={dict.worlds.artDesc.casual}
+            >
+              {dict.worlds.artDesc.formal}
+            </p>
           </a>
           <a class="world" href={worlds.personal.url} target="_blank" rel="noopener noreferrer">
             <h3>{dict.worlds.personalTitle} <span class="go">{dict.worlds.visit} ↗</span></h3>
-            <p>{dict.worlds.personalDesc}</p>
+            <p
+              class="tone-text"
+              data-formal={dict.worlds.personalDesc.formal}
+              data-casual={dict.worlds.personalDesc.casual}
+            >
+              {dict.worlds.personalDesc.formal}
+            </p>
           </a>
         </div>
       </div>
       <div class="contact-wrap reveal">
         <h2>{dict.contact.title}</h2>
-        <p class="subtitle">{dict.contact.blurb}</p>
+        <p
+          class="subtitle tone-text"
+          data-formal={dict.contact.blurb.formal}
+          data-casual={dict.contact.blurb.casual}
+        >
+          {dict.contact.blurb.formal}
+        </p>
         <div class="contact-links">
           {socials.map((s) => (
             <a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>

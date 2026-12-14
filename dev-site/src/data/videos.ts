@@ -2,42 +2,49 @@ import type { Locale } from '../i18n';
 
 export interface Video {
   id: string;
-  platform: 'instagram' | 'tiktok';
-  url: string;
   title: Record<Locale, string>;
   timecode: string;
+  links: {
+    instagram?: string;
+    tiktok?: string;
+  };
 }
 
-// Draft list: the Recordings scene is not rendered until these are real (see scenes/Videos.astro).
 export const videos: Video[] = [
   {
     id: 'rec-001',
-    platform: 'instagram',
-    url: 'https://instagram.com/TODO',
     title: {
-      en: 'What even is a crystal?',
-      es: '¿Qué es exactamente un cristal?',
+      en: 'The Lycurgus Cup: nanotechnology in the Roman Empire?',
+      es: 'Copa de Licurgo: ¿nanotecnología en el Imperio romano?',
     },
-    timecode: '00:00:58',
+    timecode: '00:03:09',
+    links: {
+      instagram: 'https://www.instagram.com/p/Dgfgf5XJB22/',
+      tiktok: 'https://www.tiktok.com/@nanonautas.ciencia/video/7714926898958126357',
+    },
   },
   {
     id: 'rec-002',
-    platform: 'tiktok',
-    url: 'https://tiktok.com/@TODO',
     title: {
-      en: 'Seeing atoms with electrons',
-      es: 'Ver átomos con electrones',
+      en: 'Meet Richard Feynman',
+      es: 'Conoce a Richard Feynman',
     },
-    timecode: '00:01:24',
+    timecode: '00:03:47',
+    links: {
+      instagram: 'https://www.instagram.com/p/DgsYWFYpOsW/',
+      tiktok: 'https://www.tiktok.com/@nanonautas.ciencia/video/7716793674981543176',
+    },
   },
   {
     id: 'rec-003',
-    platform: 'instagram',
-    url: 'https://instagram.com/TODO',
     title: {
-      en: 'Why diffraction patterns are beautiful',
-      es: 'Por qué los patrones de difracción son bellos',
+      en: 'Metamaterials',
+      es: 'Metamateriales',
     },
-    timecode: '00:00:47',
+    timecode: '00:03:27',
+    links: {
+      instagram: 'https://www.instagram.com/p/DgxiDMcxvQa/',
+      tiktok: 'https://www.tiktok.com/@nanonautas.ciencia/video/7717684380382104840',
+    },
   },
 ];

@@ -22,7 +22,13 @@ const dict = t(locale);
     <header>
       <span class="lens-tag reveal">{dict.projects.lensTag}</span>
       <h2 class="reveal">{dict.projects.title}</h2>
-      <p class="subtitle reveal">{dict.projects.subtitle}</p>
+      <p
+        class="subtitle reveal tone-text"
+        data-formal={dict.projects.subtitle.formal}
+        data-casual={dict.projects.subtitle.casual}
+      >
+        {dict.projects.subtitle.formal}
+      </p>
       <div class="chips reveal" role="group">
         <button class="chip" type="button" data-filter="all" aria-pressed="true">{dict.projects.filterAll}</button>
         <button class="chip" type="button" data-filter="nano" aria-pressed="false">{dict.projects.filterNano}</button>

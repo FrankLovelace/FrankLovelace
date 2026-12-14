@@ -1,14 +1,15 @@
-
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { drawDiffraction } from './diffraction';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const ZMAX = 22; 
+const ZMAX = 7.5;
 const LN_ZMAX = Math.log(ZMAX);
-const SEG_VH = 110; // scroll length of one level
-const DWELL = 0.2; // part of each level that holds still before the zoom starts
+const SEG_VH = 110;
+const DWELL = 0.2;
+const REF_PX = 130;
+const REF_METERS = 0.1;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -25,14 +26,64 @@ interface SceneInfo {
   r0: number;
 }
 
-/** What the scroll ruler needs from the journey. */
 export interface JourneyNav {
-  /** Document scroll position (px) at which each level sits. */
   anchors(): number[];
 }
 
 interface JourneyOptions {
   onLevel?: (level: number) => void;
+}
+
+interface HudRefs {
+  mag: HTMLElement | null;
+  bar: HTMLElement | null;
+  barTrack: HTMLElement | null;
+  coords: HTMLElement | null;
+  lens: HTMLElement | null;
+  links: HTMLAnchorElement[];
+}
+
+function formatMetric(meters: number): string {
+  let value: number;
+  let unit: string;
+  if (meters >= 1e-2) [value, unit] = [meters * 1e2, 'cm'];
+  else if (meters >= 1e-3) [value, unit] = [meters * 1e3, 'mm'];
+  else if (meters >= 1e-6) [value, unit] = [meters * 1e6, 'µm'];
+  else if (meters >= 1e-9) [value, unit] = [meters * 1e9, 'nm'];
+  else [value, unit] = [meters * 1e10, 'Å'];
+  return `${Number(value.toPrecision(2))} ${unit}`;
+}
+
+function computeScaleBar(mag: number): { label: string; px: number } {
+  const metersPerPx = REF_METERS / (REF_PX * mag);
+  const targetMeters = 115 * metersPerPx;
+  const exp = Math.floor(Math.log10(targetMeters));
+  const pow = Math.pow(10, exp);
+  const mant = targetMeters / pow;
+  const nice = mant < 1.5 ? 1 : mant < 3.5 ? 2 : mant < 7.5 ? 5 : 10;
+  const barMeters = nice * pow;
+  const px = clamp(barMeters / metersPerPx, 58, 190);
+  return { label: formatMetric(barMeters), px };
+}
+
+function formatStageCoords(dxPx: number, dyPx: number, mag: number): string {
+  const metersPerPx = REF_METERS / (REF_PX * mag);
+  const field = REF_METERS / mag;
+  let mult: number;
+  let unit: string;
+  let digits: number;
+  if (field >= 1e-2) [mult, unit, digits] = [1e2, 'cm', 1];
+  else if (field >= 1e-3) [mult, unit, digits] = [1e3, 'mm', 1];
+  else if (field >= 1e-6) [mult, unit, digits] = [1e6, 'µm', field < 1e-5 ? 1 : 0];
+  else if (field >= 1e-9) [mult, unit, digits] = [1e9, 'nm', field < 1e-8 ? 1 : 0];
+  else [mult, unit, digits] = [1e10, 'Å', 1];
+
+  const fmt = (m: number) => {
+    const v = m * mult;
+    const abs = Math.abs(v).toFixed(digits);
+    return `${v < -1e-9 ? '−' : '+'}${abs}`;
+  };
+  return `X ${fmt(dxPx * metersPerPx)} ${unit} · Y ${fmt(dyPx * metersPerPx)} ${unit}`;
 }
 
 export function initJourney(opts: JourneyOptions = {}): JourneyNav | null {
@@ -43,9 +94,11 @@ export function initJourney(opts: JourneyOptions = {}): JourneyNav | null {
   const sceneEls = [...root.querySelectorAll<HTMLElement>('[data-scene]')];
   if (sceneEls.length < 2) return null;
 
-  const hud = {
+  const hud: HudRefs = {
     mag: document.querySelector<HTMLElement>('[data-mag-readout]'),
     bar: document.querySelector<HTMLElement>('[data-bar-label]'),
+    barTrack: document.querySelector<HTMLElement>('[data-bar-track]'),
+    coords: document.querySelector<HTMLElement>('[data-coords-label]'),
     lens: document.querySelector<HTMLElement>('[data-lens-label]'),
     links: [...document.querySelectorAll<HTMLAnchorElement>('[data-level-link]')],
   };
@@ -58,22 +111,40 @@ export function initJourney(opts: JourneyOptions = {}): JourneyNav | null {
   const formatMag = (mag: number) =>
     (mag >= 10000 ? compactFmt.format(Math.round(mag)) : plainFmt.format(Math.round(mag))) + '×';
 
-  const formatBar = (mag: number) => {
-    const meters = 0.1 / mag; 
-    let value: number;
-    let unit: string;
-    if (meters >= 1e-2) [value, unit] = [meters * 1e2, 'cm'];
-    else if (meters >= 1e-3) [value, unit] = [meters * 1e3, 'mm'];
-    else if (meters >= 1e-6) [value, unit] = [meters * 1e6, 'µm'];
-    else if (meters >= 1e-9) [value, unit] = [meters * 1e9, 'nm'];
-    else [value, unit] = [meters * 1e10, 'Å'];
-    return `${Number(value.toPrecision(2))} ${unit}`;
+  let currentMag = 1;
+  let lastLevel = -1;
+  let ptrX = innerWidth / 2;
+  let ptrY = innerHeight / 2;
+
+  const updateCoords = () => {
+    if (!hud.coords) return;
+    hud.coords.textContent = formatStageCoords(
+      ptrX - innerWidth / 2,
+      -(ptrY - innerHeight / 2),
+      currentMag,
+    );
   };
 
-  let lastLevel = -1;
+  const finePointer = matchMedia('(pointer: fine) and (hover: hover)').matches;
+  if (finePointer) {
+    addEventListener(
+      'pointermove',
+      (e) => {
+        ptrX = e.clientX;
+        ptrY = e.clientY;
+        updateCoords();
+      },
+      { passive: true },
+    );
+  }
+
   const setLevelUi = (level: number, mag: number, grayness: number) => {
+    currentMag = mag;
     if (hud.mag) hud.mag.textContent = formatMag(mag);
-    if (hud.bar) hud.bar.textContent = formatBar(mag);
+    const bar = computeScaleBar(mag);
+    if (hud.bar) hud.bar.textContent = bar.label;
+    if (hud.barTrack) hud.barTrack.style.width = `${bar.px.toFixed(1)}px`;
+    if (finePointer) updateCoords();
     if (hud.lens) hud.lens.textContent = lensNames[level] ?? '';
     html.style.setProperty('--grayness', String(grayness));
     html.dataset.zone = grayness > 0.5 ? 'gray' : 'light';
@@ -87,7 +158,7 @@ export function initJourney(opts: JourneyOptions = {}): JourneyNav | null {
   };
 
   return html.dataset.journey === 'zoom'
-    ? initZoom(root, sceneEls, setLevelUi, hud, lensNames)
+    ? initZoom(root, sceneEls, setLevelUi, hud, lensNames, finePointer)
     : initStatic(sceneEls, setLevelUi);
 }
 
@@ -119,12 +190,14 @@ function initZoom(
   root: HTMLElement,
   sceneEls: HTMLElement[],
   setLevelUi: (level: number, mag: number, grayness: number) => void,
-  hud: { mag: HTMLElement | null; bar: HTMLElement | null; lens: HTMLElement | null; links: HTMLAnchorElement[] },
+  hud: HudRefs,
   lensNames: string[],
+  finePointer: boolean,
 ): JourneyNav {
   const track = root.querySelector<HTMLElement>('[data-track]')!;
   const stage = root.querySelector<HTMLElement>('[data-stage]')!;
   const canvas = root.querySelector<HTMLCanvasElement>('[data-depth]');
+  const sampleEl = root.querySelector<HTMLElement>('.sample');
 
   const scenes: SceneInfo[] = sceneEls.map((el) => ({
     el,
@@ -151,6 +224,7 @@ function initZoom(
       scene.el.style.transform = '';
       scene.el.style.clipPath = '';
       scene.el.style.opacity = '';
+      scene.el.style.filter = '';
       scene.el.style.visibility = '';
       scene.el.style.willChange = '';
       if (scene.inner) {
@@ -171,49 +245,133 @@ function initZoom(
     });
   };
 
-  type Mote = { ux: number; uy: number; d: number; base: number };
-  const motes: Mote[] = Array.from({ length: 70 }, () => ({
-    ux: (Math.random() - 0.5) * 1.3,
-    uy: (Math.random() - 0.5) * 1.3,
-    d: Math.exp(Math.random() * LN_ZMAX * (N + 2)) / ZMAX,
-    base: 1.2 + Math.random() * 2.4,
-  }));
   const ctx = canvas?.getContext('2d') ?? null;
 
-  // what the depth canvas shows; apply() updates it, the frame loop draws it
-  const view = { T: 0, grayness: 0, p: 0, fx: 0, fy: 0, dirty: true };
+  const view = { T: 0, grayness: 0, p: 0, fx: W / 2, fy: H / 2, dirty: true };
+  const pan = { x: 0, y: 0, tx: 0, ty: 0 };
+
+  if (finePointer) {
+    addEventListener(
+      'pointermove',
+      (e) => {
+        const nx = W > 0 ? (e.clientX - W / 2) / (W / 2) : 0;
+        const ny = H > 0 ? (e.clientY - H / 2) / (H / 2) : 0;
+        pan.tx = clamp(-nx * 14, -14, 14);
+        pan.ty = clamp(-ny * 10, -10, 10);
+        view.dirty = true;
+      },
+      { passive: true },
+    );
+  }
+
+  const drawGrid = (
+    c: CanvasRenderingContext2D,
+    ox: number,
+    oy: number,
+    step: number,
+    alpha: number,
+    rgb: string,
+  ) => {
+    if (alpha <= 0.002 || step < 8) return;
+    c.beginPath();
+    const startX = ox - Math.ceil(ox / step) * step;
+    const startY = oy - Math.ceil(oy / step) * step;
+    for (let x = startX; x <= W; x += step) {
+      c.moveTo(x, 0);
+      c.lineTo(x, H);
+    }
+    for (let y = startY; y <= H; y += step) {
+      c.moveTo(0, y);
+      c.lineTo(W, y);
+    }
+    c.lineWidth = 0.75;
+    c.strokeStyle = `rgba(${rgb}, ${alpha})`;
+    c.stroke();
+  };
+
   const drawDepth = (energy: number) => {
     if (!ctx || !canvas) return;
     const { T, grayness } = view;
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
-    if (canvas.width !== Math.round(W * dpr)) {
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    const G = Math.exp(T * LN_ZMAX);
-    const r = Math.round(lerp(29, 190, grayness));
-    const g = Math.round(lerp(78, 192, grayness));
-    const b = Math.round(lerp(216, 200, grayness));
-    for (const m of motes) {
-      let s = G / m.d;
-      while (s > 40) {
-        m.d *= 2.5e4;
-        s = G / m.d;
-      }
-      while (s < 0.015) {
-        m.d /= 2.5e4;
-        s = G / m.d;
-      }
-      const alpha = 0.22 * clamp((s - 0.015) / 0.12, 0, 1) * clamp((40 - s) / 32, 0, 1);
-      if (alpha <= 0.004) continue;
+
+    const ox = view.fx + pan.x;
+    const oy = view.fy + pan.y;
+
+    const casual = document.documentElement.dataset.tone === 'casual';
+    const lr = casual ? 91 : 29;
+    const lg = casual ? 63 : 78;
+    const lb = casual ? 214 : 216;
+    const r = Math.round(lerp(lr, 196, grayness));
+    const g = Math.round(lerp(lg, 202, grayness));
+    const b = Math.round(lerp(lb, 214, grayness));
+    const rgb = `${r}, ${g}, ${b}`;
+
+    const SUB = 4;
+    const octave = T * 1.5;
+    const frac = octave - Math.floor(octave);
+    const majorStep = 64 * Math.pow(SUB, frac);
+    const minorStep = majorStep / SUB;
+
+    const gridAlpha = (0.04 + 0.11 * energy) * (1 - 0.15 * grayness);
+    drawGrid(ctx, ox, oy, minorStep, gridAlpha * 0.55 * smooth(frac), rgb);
+    drawGrid(ctx, ox, oy, majorStep, gridAlpha * (1 - 0.4 * frac), rgb);
+
+    const reticleAlpha = 0.06 + 0.24 * energy;
+    const maxR = Math.hypot(W, H) * 0.55;
+    for (const baseR of [36, 144]) {
+      const rad = baseR * Math.pow(SUB, frac);
+      if (rad > maxR) continue;
+      const ringFade = clamp(1 - rad / maxR, 0, 1);
       ctx.beginPath();
-      ctx.arc(W / 2 + m.ux * W * s, H / 2 + m.uy * H * s, m.base * Math.min(s, 14), 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
-      ctx.fill();
+      ctx.arc(ox, oy, rad, 0, Math.PI * 2);
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = `rgba(${rgb}, ${reticleAlpha * ringFade * (0.4 + 0.6 * energy)})`;
+      ctx.stroke();
     }
-    drawDiffraction({ ctx, W, H, cx: view.fx, cy: view.fy, energy, grayness, p: view.p, T });
+
+    if (energy > 0.006) {
+      const axisLen = Math.min(W, H) * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(ox - axisLen, oy);
+      ctx.lineTo(ox + axisLen, oy);
+      ctx.moveTo(ox, oy - axisLen);
+      ctx.lineTo(ox, oy + axisLen);
+      for (let d = minorStep; d <= axisLen; d += minorStep) {
+        const isMajor = Math.abs(d % majorStep) < 1 || Math.abs((d % majorStep) - majorStep) < 1;
+        const tick = isMajor ? 5 : 2.5;
+        ctx.moveTo(ox + d, oy - tick);
+        ctx.lineTo(ox + d, oy + tick);
+        ctx.moveTo(ox - d, oy - tick);
+        ctx.lineTo(ox - d, oy + tick);
+        ctx.moveTo(ox - tick, oy + d);
+        ctx.lineTo(ox + tick, oy + d);
+        ctx.moveTo(ox - tick, oy - d);
+        ctx.lineTo(ox + tick, oy - d);
+      }
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = `rgba(${rgb}, ${0.22 * energy})`;
+      ctx.stroke();
+
+      const innerV = Math.min(W, H) * 0.36;
+      const outerV = Math.hypot(W, H) * 0.58;
+      const vig = ctx.createRadialGradient(ox, oy, innerV, ox, oy, outerV);
+      const vr = Math.round(lerp(15, 4, grayness));
+      const vg = Math.round(lerp(23, 5, grayness));
+      const vb = Math.round(lerp(42, 8, grayness));
+      const vAlpha = energy * lerp(0.18, 0.48, grayness);
+      vig.addColorStop(0, `rgba(${vr}, ${vg}, ${vb}, 0)`);
+      vig.addColorStop(1, `rgba(${vr}, ${vg}, ${vb}, ${vAlpha})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    drawDiffraction({ ctx, W, H, cx: ox, cy: oy, energy, grayness, p: view.p, T });
   };
 
   const apply = (T: number) => {
@@ -228,6 +386,7 @@ function initZoom(
         scene.el.style.transform = '';
         scene.el.style.clipPath = '';
         scene.el.style.opacity = '';
+        scene.el.style.filter = '';
         scene.el.style.zIndex = '';
         scene.el.style.visibility = '';
         scene.el.style.willChange = '';
@@ -241,29 +400,28 @@ function initZoom(
     const Fx = lerp(cur.fx, W / 2, drift);
     const Fy = lerp(cur.fy, H / 2, drift);
 
-    // Fade the outgoing scene to 0 by p=0.97 and stop painting it past that point:
-    // re-entering a boundary backwards would otherwise rasterize a near-invisible
-    // full-viewport layer at ~22× scale in a single frame.
-    const fade = p > 0.85 ? clamp(1 - (p - 0.85) / 0.12, 0, 1) : 1;
+    const outT = clamp((p - 0.06) / 0.72, 0, 1);
+    const fade = 1 - smooth(outT);
     const EPS = 0.001;
-    if (fade <= 0) {
+    if (fade <= 0.004) {
       cur.el.style.visibility = 'hidden';
       cur.el.style.opacity = '0';
+      cur.el.style.filter = '';
     } else {
       cur.el.style.visibility = '';
       cur.el.style.opacity = String(fade);
       cur.el.style.clipPath = 'none';
       if (p <= EPS) {
-        // Settled on this scene: drop the transform and the compositor layer so the
-        // browser re-rasterizes at crisp 1:1 — scaled layers re-entered backwards keep
-        // stale tiles otherwise (content shows up torn/blurry).
         cur.el.style.transform = '';
         cur.el.style.transformOrigin = '';
+        cur.el.style.filter = '';
         cur.el.style.willChange = 'auto';
       } else {
+        const outBlur = outT * 6.5;
         cur.el.style.willChange = '';
         cur.el.style.transformOrigin = `${cur.fx}px ${cur.fy}px`;
         cur.el.style.transform = `translate3d(${Fx - cur.fx}px, ${Fy - cur.fy}px, 0) scale(${Z})`;
+        cur.el.style.filter = outBlur > 0.15 ? `blur(${outBlur.toFixed(2)}px)` : '';
       }
     }
     cur.el.style.zIndex = '1';
@@ -272,22 +430,35 @@ function initZoom(
     const cover = Math.hypot(W, H) * 0.62;
     const capR = Math.min(W, H) * 0.485;
     const rLocal =
-      p < 0.86
-        ? lerp(cur.r0 * ZMAX, capR, smooth(p / 0.86))
-        : lerp(capR, cover * 1.25, smooth((p - 0.86) / 0.14));
-    if (p >= 1 - EPS) {
-      // settled on the incoming scene (end of track): same crisp re-raster treatment
+      p < 0.84
+        ? lerp(cur.r0 * ZMAX, capR, smooth(p / 0.84))
+        : lerp(capR, cover * 1.25, smooth((p - 0.84) / 0.16));
+    if (p <= EPS) {
+      next.el.style.visibility = 'hidden';
+      next.el.style.opacity = '0';
+      next.el.style.filter = '';
+      next.el.style.transform = '';
+      next.el.style.clipPath = '';
+      next.el.style.willChange = 'auto';
+    } else if (p >= 1 - EPS) {
+      next.el.style.visibility = '';
+      next.el.style.opacity = '1';
       next.el.style.transform = '';
       next.el.style.transformOrigin = '';
+      next.el.style.filter = '';
       next.el.style.willChange = 'auto';
       next.el.style.clipPath = 'none';
     } else {
+      const inFocus = clamp((p - 0.14) / 0.74, 0, 1);
+      const inBlur = (1 - smooth(inFocus)) * 5;
+      next.el.style.visibility = '';
+      next.el.style.opacity = String(clamp(p / 0.08, 0, 1));
       next.el.style.willChange = '';
       next.el.style.transformOrigin = '50% 50%';
       next.el.style.transform = `translate3d(${Fx - W / 2}px, ${Fy - H / 2}px, 0) scale(${s})`;
-      next.el.style.clipPath = p > 0.97 ? 'none' : `circle(${rLocal}px at 50% 50%)`;
+      next.el.style.clipPath = p > 0.96 ? 'none' : `circle(${rLocal}px at 50% 50%)`;
+      next.el.style.filter = inBlur > 0.15 ? `blur(${inBlur.toFixed(2)}px)` : '';
     }
-    next.el.style.opacity = '1';
     next.el.style.zIndex = '2';
 
     const graySeg = scenes.findIndex((sc) => sc.zone === 'gray') - 1;
@@ -301,8 +472,6 @@ function initZoom(
     Object.assign(view, { T, grayness, p, fx: Fx, fy: Fy, dirty: true });
   };
 
-  // Zoom speed (levels per second) drives the diffraction pattern: quick to build up,
-  // slower to fade, so it rings on for a moment after the scroll stops.
   let energy = 0;
   let lastT = 0;
   gsap.ticker.add((_time, deltaMs) => {
@@ -310,10 +479,24 @@ function initZoom(
     const speed = Math.abs(view.T - lastT) / dt;
     lastT = view.T;
     const target = clamp(speed / 0.8, 0, 1);
-    energy += (target - energy) * (1 - Math.exp(-(target > energy ? 14 : 3) * dt));
+    energy += (target - energy) * (1 - Math.exp(-(target > energy ? 14 : 3.2) * dt));
     if (energy < 0.002) energy = 0;
-    if (!view.dirty && energy === 0) return;
-    view.dirty = energy > 0; // keep drawing until the pattern has faded
+
+    const panEase = 1 - Math.exp(-8 * dt);
+    const dx = pan.tx - pan.x;
+    const dy = pan.ty - pan.y;
+    const panMoving = Math.abs(dx) > 0.04 || Math.abs(dy) > 0.04;
+    if (panMoving) {
+      pan.x += dx * panEase;
+      pan.y += dy * panEase;
+      if (sampleEl) {
+        sampleEl.style.setProperty('--stage-x', `${(pan.x * 0.7).toFixed(2)}px`);
+        sampleEl.style.setProperty('--stage-y', `${(pan.y * 0.7).toFixed(2)}px`);
+      }
+    }
+
+    if (!view.dirty && energy === 0 && !panMoving) return;
+    view.dirty = energy > 0 || panMoving;
     drawDepth(energy);
   });
 
@@ -341,7 +524,10 @@ function initZoom(
     requestAnimationFrame(() => {
       const trackTop = track.getBoundingClientRect().top + scrollY;
       const segPx = (track.offsetHeight - innerHeight) / (N - 1);
-      scrollTo({ top: trackTop + segPx * Math.min(Number(hashLevel), N - 1), behavior: 'instant' });
+      scrollTo({
+        top: trackTop + segPx * Math.min(Number(hashLevel), N - 1),
+        behavior: 'instant',
+      });
     });
   }
 
@@ -349,6 +535,11 @@ function initZoom(
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => ScrollTrigger.refresh(), 150);
+  });
+
+  window.addEventListener('fl:tonechange', () => {
+    view.dirty = true;
+    requestAnimationFrame(() => ScrollTrigger.refresh());
   });
 
   const levelTop = (level: number) => {

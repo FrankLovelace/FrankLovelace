@@ -4,11 +4,10 @@ const es: Dictionary = {
   meta: {
     title: 'Frank Lovelace — Nanotecnología y Computación Científica',
     description:
-      'Portafolio de Frank Lovelace: cristalografía, nanomateriales y software científico, presentados como un recorrido desde 1× hasta la difracción de electrones.',
+      'Portafolio de Frank Lovelace: desarrollo de software, nanotecnología y computación científica.',
   },
   nav: {
-    // añadir 'TEM' después de 'SEM' cuando se reactive la escena de Grabaciones
-    levels: ['Ojo desnudo', 'Óptico', 'SEM', 'Difracción'],
+    levels: ['A simple vista', 'Óptico', 'SEM', 'TEM', 'Difracción'],
     skip: 'Saltar al contenido',
   },
   hud: {
@@ -21,9 +20,9 @@ const es: Dictionary = {
     jump: 'Ir a',
   },
   chrome: {
-    modeToggle: 'Cambiar modo de color',
-    modePro: 'profesional',
-    modePop: 'color pop',
+    modeToggle: 'Cambiar tono del texto',
+    modeFormal: 'formal',
+    modeCasual: 'casual',
     langSwitch: 'Switch to English',
     langLabel: 'EN',
   },
@@ -32,34 +31,53 @@ const es: Dictionary = {
     role: 'desarrollo de software → nanotecnología y computación científica',
     quote:
       'Nos moldean nuestras condiciones materiales y nuestro contexto social; el resto es suerte y una pizca de azúcar.',
-    scrollHint: 'desplázate para aumentar',
+    scrollHint: 'baja para hacer zoom',
     focalLabel: 'sobre mí',
   },
   about: {
     lensTag: 'microscopio óptico · ~400×',
     title: 'Sobre mí',
-    p1: 'Vengo del desarrollo de software, donde construí sistemas completos, desde la interfaz hasta el servidor, los pipelines de datos y el despliegue. Hoy llevo esa experiencia a la nanotecnología y la computación científica.',
-    p2: 'Mi enfoque es la cristalografía, en particular el software que convierte los datos de difracción de vuelta en estructuras atómicas. Actualmente escribo mi primer artículo, una revisión sobre fullerenos, y me interesa contribuir en otras áreas de la nanociencia.',
-    p3: 'Este sitio funciona como un microscopio: cada sección es un paso más de aumento, desde el ojo desnudo hasta la difracción de electrones.',
+    p1: {
+      formal:
+        'Empecé en desarrollo de software construyendo sistemas completos: interfaces, backend, pipelines de datos y despliegue. Hoy aplico esa base en nanotecnología y computación científica.',
+      casual:
+        'Vengo de hacer software de todo tipo: interfaces, servidores, datos e infraestructura. Con el tiempo decidí usar esa misma caja de herramientas en nanotecnología y computación científica.',
+    },
+    p2: {
+      formal:
+        'Me enfoco principalmente en cristalografía y en herramientas computacionales para estudiar materiales, sin cerrarme a otras ramas de la nanociencia. Actualmente trabajo en mi primer artículo, una revisión sobre fullerenos.',
+      casual:
+        'Hoy lo que más me mueve es la cristalografía y programar cosas útiles para estudiar materiales, aunque sigo explorando otras áreas de la nanociencia. También estoy escribiendo mi primer artículo, una revisión sobre fullerenos.',
+    },
+    p3: {
+      formal: 'Fuera del código y la investigación, escribo ficción y practico artes marciales.',
+      casual: 'Cuando no estoy entre código o artículos, escribo un libro y entreno artes marciales.',
+    },
     focalLabel: 'proyectos',
   },
   projects: {
     lensTag: 'microscopio electrónico de barrido · ~50,000×',
     title: 'Proyectos',
-    subtitle: 'Las imágenes de electrones no contienen información de color, así que a partir de aquí la página está en escala de grises.',
+    subtitle: {
+      formal:
+        'En microscopía electrónica no hay información de color, así que a partir de este aumento la página cambia a escala de grises.',
+      casual: 'Los electrones no ven color, así que de aquí en adelante todo va en escala de grises.',
+    },
     filterAll: 'todo',
     filterNano: 'nano',
     filterDev: 'dev',
     code: 'código',
     demo: 'demo',
     structure: 'estructura',
-    // siguiente escena; cambiar a 'grabaciones' cuando se reactive la escena de Grabaciones
-    focalLabel: 'publicaciones',
+    focalLabel: 'grabaciones',
   },
   videos: {
     lensTag: 'TEM in situ · ~500,000×',
     title: 'Grabaciones',
-    subtitle: 'Videos cortos que explican temas de nanociencia.',
+    subtitle: {
+      formal: 'Videos cortos de divulgación sobre nanociencia.',
+      casual: 'Videos cortos explicando nanociencia sin aburrir a nadie.',
+    },
     watchOn: 'ver en',
     rec: 'REC',
     focalLabel: 'publicaciones',
@@ -67,31 +85,47 @@ const es: Dictionary = {
   pubs: {
     lensTag: 'difracción de electrones · ~10,000,000×',
     title: 'Publicaciones',
-    subtitle: 'Manuscritos en preparación, preprints y trabajos publicados.',
+    subtitle: {
+      formal: 'Artículos y trabajo académico.',
+      casual: 'Artículos en camino y escritura académica.',
+    },
     statusInProgress: 'en curso',
     statusPreprint: 'preprint',
     statusPublished: 'publicado',
     read: 'leer',
   },
   worlds: {
-    title: 'Otros trabajos',
-    blurb: 'Escritura y proyectos personales fuera de la ciencia.',
+    title: 'Fuera de la ciencia',
+    blurb: {
+      formal: 'Escritura y proyectos personales más allá de la investigación.',
+      casual: 'Otras cosas que hago cuando salgo un rato de la ciencia.',
+    },
     artTitle: 'Arte',
-    artDesc: 'Personajes, historia y arte del mundo de mi libro.',
+    artDesc: {
+      formal: 'Personajes, historia e ilustraciones del mundo de mi libro.',
+      casual: 'Personajes, lore y arte del libro que estoy escribiendo.',
+    },
     personalTitle: 'Personal',
-    personalDesc: 'Blog personal.',
+    personalDesc: {
+      formal: 'Notas y ensayos personales.',
+      casual: 'Mi blog personal: notas, ensayos y lo que traiga en la cabeza.',
+    },
     visit: 'visitar',
   },
   contact: {
     title: 'Contacto',
-    blurb: 'Puedes escribirme directamente en cualquiera de estos perfiles.',
+    blurb: {
+      formal: 'Puedes contactarme directamente en cualquiera de estos perfiles.',
+      casual: 'Si quieres platicar de ciencia, código o colaborar en algo, escríbeme por aquí.',
+    },
   },
   footer: {
     line: 'Hecho con Astro, GSAP, Three.js y 3Dmol.js.',
   },
   lattice: {
     hint: 'arrastra para rotar la celda unitaria',
-    fallback: 'Celda unitaria cúbica centrada en las caras. La vista 3D requiere WebGL, que está desactivado en este navegador.',
+    fallback:
+      'Celda unitaria cúbica centrada en las caras. La vista 3D requiere WebGL, que está desactivado en este navegador.',
   },
   cif: {
     load: 'cargar estructura 3D',

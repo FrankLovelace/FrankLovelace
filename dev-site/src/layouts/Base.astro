@@ -14,7 +14,7 @@ const other = altLocale(locale);
 ---
 
 <!doctype html>
-<html lang={locale} data-mode="pro" data-journey="static" data-zone="light">
+<html lang={locale} data-tone="formal" data-journey="static" data-zone="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -30,8 +30,8 @@ const other = altLocale(locale);
     <script is:inline>
       (() => {
         try {
-          const saved = localStorage.getItem('fl-mode');
-          document.documentElement.dataset.mode = saved === 'pop' ? 'pop' : 'pro';
+          const saved = localStorage.getItem('fl-tone');
+          document.documentElement.dataset.tone = saved === 'casual' ? 'casual' : 'formal';
         } catch {}
         const fine = matchMedia('(min-width: 900px)').matches;
         const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,11 +51,11 @@ const other = altLocale(locale);
           class="ctrl mode-toggle"
           type="button"
           aria-label={dict.chrome.modeToggle}
-          data-label-pro={dict.chrome.modePro}
-          data-label-pop={dict.chrome.modePop}
+          data-label-formal={dict.chrome.modeFormal}
+          data-label-casual={dict.chrome.modeCasual}
         >
           <span class="mode-dot" aria-hidden="true"></span>
-          <span class="mode-label">{dict.chrome.modePro}</span>
+          <span class="mode-label">{dict.chrome.modeFormal}</span>
         </button>
         <a class="ctrl" href={localePath(other)} data-lang-link aria-label={dict.chrome.langSwitch}>
           {dict.chrome.langLabel}

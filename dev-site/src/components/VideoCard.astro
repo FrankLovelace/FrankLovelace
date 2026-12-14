@@ -8,15 +8,29 @@ interface Props {
 }
 const { locale, video } = Astro.props;
 const dict = t(locale);
+const primaryUrl = video.links.instagram ?? video.links.tiktok ?? '#';
 ---
 
-<a class="vcard reveal" href={video.url} target="_blank" rel="noopener noreferrer">
-  <div class="vcard__screen noise scanlines">
+<article class="vcard reveal">
+  <a
+    class="vcard__screen noise scanlines"
+    href={primaryUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label={video.title[locale]}
+  >
     <span class="rec">{dict.videos.rec}</span>
     <span class="timecode">{video.timecode}</span>
-  </div>
+  </a>
   <div class="vcard__meta">
     <h3>{video.title[locale]}</h3>
-    <span class="where">{dict.videos.watchOn} {video.platform} ↗</span>
+    <div class="vcard__links">
+      {video.links.instagram && (
+        <a href={video.links.instagram} target="_blank" rel="noopener noreferrer">instagram ↗</a>
+      )}
+      {video.links.tiktok && (
+        <a href={video.links.tiktok} target="_blank" rel="noopener noreferrer">tiktok ↗</a>
+      )}
+    </div>
   </div>
-</a>
+</article>

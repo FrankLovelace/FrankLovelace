@@ -75,16 +75,15 @@ export function mountLattice(container: HTMLElement): LatticeHandle {
   spark.position.set(-3, -1, 3);
   scene.add(spark);
 
-  // the faint glow follows the pro/pop mode
   const syncSpark = () => {
-    const pop = document.documentElement.dataset.mode === 'pop';
-    spark.color.set(pop ? 0x22d3ee : 0x7da2e8);
-    spark.intensity = pop ? 26 : 14;
+    const casual = document.documentElement.dataset.tone === 'casual';
+    spark.color.set(casual ? 0x22d3ee : 0x7da2e8);
+    spark.intensity = casual ? 22 : 14;
   };
   syncSpark();
   new MutationObserver(syncSpark).observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-mode'],
+    attributeFilter: ['data-tone'],
   });
 
   let vx = 0.0035;

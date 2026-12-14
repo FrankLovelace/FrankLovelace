@@ -12,8 +12,9 @@ const digits = '0123456789'.split('');
 
 <div class="hud" aria-hidden="true">
   <div class="hud__mag">{dict.hud.magnification} <span data-mag-readout>1×</span></div>
-  <div class="hud__bar"></div>
+  <div class="hud__bar" data-bar-track></div>
   <div data-bar-label>10 cm</div>
+  <div class="hud__coords" data-coords-label>X +0.0 cm · Y +0.0 cm</div>
   <div class="hud__lens" data-lens-label>{levels[0]}</div>
 </div>
 
@@ -32,7 +33,6 @@ const digits = '0123456789'.split('');
   </ul>
 </nav>
 
-<!-- scroll ruler (after getartcraft.com): built by src/scripts/ruler.ts, only with a fine pointer -->
 <div
   class="ruler"
   data-ruler-rail

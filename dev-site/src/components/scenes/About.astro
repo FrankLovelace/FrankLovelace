@@ -20,9 +20,15 @@ const dict = t(locale);
     <div>
       <span class="lens-tag reveal">{dict.about.lensTag}</span>
       <h2 class="reveal">{dict.about.title}</h2>
-      <p class="reveal">{dict.about.p1}</p>
-      <p class="reveal">{dict.about.p2}</p>
-      <p class="reveal">{dict.about.p3}</p>
+      <p class="reveal tone-text" data-formal={dict.about.p1.formal} data-casual={dict.about.p1.casual}>
+        {dict.about.p1.formal}
+      </p>
+      <p class="reveal tone-text" data-formal={dict.about.p2.formal} data-casual={dict.about.p2.casual}>
+        {dict.about.p2.formal}
+      </p>
+      <p class="reveal tone-text" data-formal={dict.about.p3.formal} data-casual={dict.about.p3.casual}>
+        {dict.about.p3.formal}
+      </p>
     </div>
     <div class="sample reveal" aria-hidden="true">
       <button class="focal" data-focal type="button" tabindex="-1">

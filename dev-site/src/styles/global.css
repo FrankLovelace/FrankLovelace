@@ -58,15 +58,18 @@ html[data-journey='static'] {
   --accent: var(--pro-accent);
 }
 
-/* color-pop mode: vivid accents — only matters above the SEM threshold */
-html[data-mode='pop'] {
-  --pro-accent: #7c3aed;
-  --accent: #7c3aed;
+html[data-tone='casual'] {
+  --pro-accent: #5b3fd6;
+  --accent: #5b3fd6;
   --spark: #22d3ee;
 }
-html[data-mode='pop'] .zone-light .chip[aria-pressed='true'],
-html[data-mode='pop'] .zone-light .btn {
-  background-image: linear-gradient(120deg, #7c3aed, #2563eb 55%, #06b6d4);
+
+.tone-text {
+  transition: opacity 0.14s ease, filter 0.14s ease;
+}
+.tone-text.is-tone-swapping {
+  opacity: 0;
+  filter: blur(3px);
 }
 
 /* zones: every scene declares one. Grayscale wins below the SEM line. */
@@ -223,40 +226,34 @@ p {
 .ctrl:hover {
   border-color: var(--chrome-accent);
 }
-/* color mode = filter selector: a solid accent (professional) over an emission spectrum
-   (color pop). Switching shrinks the solid away and spins the spectrum half a turn. */
 .mode-dot {
   position: relative;
   width: 10px;
   height: 10px;
   flex: none;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, #7c3aed, #2563eb, #06b6d4, #22d3ee, #a855f7, #7c3aed);
+  background: conic-gradient(from 0deg, #5b3fd6, #2563eb, #06b6d4, #22d3ee, #8b5cf6, #5b3fd6);
   box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--chrome-bg), transparent 10%),
     0 0 0 2.5px var(--chrome-line);
-  transition: rotate 0.7s var(--ease-out), filter 0.3s, scale 0.2s;
+  transition: rotate 0.7s var(--ease-out), scale 0.2s;
 }
 .mode-dot::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: var(--pro-accent);
+  background: var(--chrome-accent);
   transition: scale 0.45s var(--ease-out), opacity 0.3s;
 }
-html[data-mode='pop'] .mode-dot {
+html[data-tone='casual'] .mode-dot {
   rotate: 180deg;
 }
-html[data-mode='pop'] .mode-dot::after {
+html[data-tone='casual'] .mode-dot::after {
   scale: 0;
   opacity: 0;
 }
 .mode-toggle:hover .mode-dot {
   scale: 1.2;
-}
-/* past the SEM line the toggle visibly stops doing anything: electrons carry no color */
-html[data-zone='gray'] .mode-dot {
-  filter: grayscale(1) brightness(0.8);
 }
 
 /* split-flap label: each letter rolls to the new word, left to right */
@@ -306,6 +303,9 @@ html[data-zone='gray'] .mode-dot {
   border-right: 1.5px solid var(--chrome-ink);
   position: relative;
 }
+html[data-journey='static'] .hud__bar {
+  transition: width 0.35s var(--ease-out);
+}
 .hud__bar::after {
   content: '';
   position: absolute;
@@ -313,6 +313,17 @@ html[data-zone='gray'] .mode-dot {
   right: 0;
   top: 50%;
   border-top: 1.5px solid var(--chrome-ink);
+}
+.hud__coords {
+  font-size: 0.65rem;
+  letter-spacing: 0.05em;
+  color: var(--chrome-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: none), (pointer: coarse) {
+  .hud__coords {
+    display: none;
+  }
 }
 .hud__lens {
   text-transform: uppercase;
@@ -747,19 +758,28 @@ html[data-journey='zoom'] .depth-field {
   margin-inline: auto;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background:
-    radial-gradient(circle at 32% 38%, color-mix(in oklab, var(--zone-accent), transparent 78%) 0 22%, transparent 24%),
-    radial-gradient(circle at 68% 30%, color-mix(in oklab, var(--zone-accent), transparent 86%) 0 14%, transparent 16%),
-    radial-gradient(circle at 58% 68%, color-mix(in oklab, var(--zone-accent), transparent 82%) 0 18%, transparent 20%),
-    radial-gradient(circle at 50% 50%, var(--bg-2), var(--bg) 75%);
+  background: radial-gradient(circle at 50% 50%, var(--bg-2), var(--bg) 75%);
   box-shadow: inset 0 0 60px color-mix(in oklab, var(--ink), transparent 88%);
   display: grid;
   place-items: center;
   overflow: hidden;
 }
+.sample::before {
+  content: '';
+  position: absolute;
+  inset: -18px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 32% 38%, color-mix(in oklab, var(--zone-accent), transparent 78%) 0 22%, transparent 24%),
+    radial-gradient(circle at 68% 30%, color-mix(in oklab, var(--zone-accent), transparent 86%) 0 14%, transparent 16%),
+    radial-gradient(circle at 58% 68%, color-mix(in oklab, var(--zone-accent), transparent 82%) 0 18%, transparent 20%);
+  transform: translate3d(var(--stage-x, 0px), var(--stage-y, 0px), 0);
+  will-change: transform;
+}
 .sample .focal {
   margin: 0;
   flex-direction: column;
+  z-index: 1;
 }
 
 /* ---------- projects ---------- */
@@ -890,15 +910,24 @@ html[data-journey='zoom'] .depth-field {
   inset: 0;
 }
 
-/* ---------- videos ---------- */
 .video-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
   margin-top: 26px;
 }
+.video-grid[data-count='1'] {
+  grid-template-columns: minmax(0, 420px);
+  justify-content: center;
+}
+.video-grid[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 380px));
+  justify-content: center;
+}
 .vcard {
   position: relative;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
@@ -911,8 +940,10 @@ html[data-journey='zoom'] .depth-field {
   transform: translateY(-2px);
 }
 .vcard__screen {
+  display: block;
   position: relative;
   aspect-ratio: 16 / 10;
+  text-decoration: none;
   background:
     radial-gradient(circle at 30% 40%, #3a3d44 0 8%, transparent 10%),
     radial-gradient(circle at 62% 58%, #2e3137 0 12%, transparent 14%),
@@ -939,9 +970,6 @@ html[data-journey='zoom'] .depth-field {
   background: #e25555;
   animation: rec-blink 1.4s steps(1) infinite;
 }
-html[data-mode='pro'] .vcard__screen .rec::before {
-  /* even REC obeys grayscale… almost. A recording light is sacred. */
-}
 @keyframes rec-blink {
   50% { opacity: 0.25; }
 }
@@ -955,21 +983,37 @@ html[data-mode='pro'] .vcard__screen .rec::before {
   color: #9b9ea6;
 }
 .vcard__meta {
+  flex: 1;
   padding: 14px 16px 16px;
-  display: grid;
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
 }
 .vcard__meta h3 {
   font-size: 0.95rem;
   font-weight: 600;
+  line-height: 1.35;
   color: var(--ink);
 }
-.vcard__meta .where {
+.vcard__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+.vcard__links a {
+  text-decoration: none;
   color: var(--ink-2);
+  border-bottom: 1px solid var(--zone-accent);
+  padding-bottom: 1px;
+  transition: color 0.2s;
+}
+.vcard__links a:hover {
+  color: var(--zone-accent);
 }
 
 /* ---------- atomic end (publications + lattice + worlds + contact) ---------- */
@@ -1224,8 +1268,13 @@ html[data-journey='static'] .hud__lens {
   .project-grid {
     grid-template-columns: 1fr;
   }
-  .video-grid {
+  .video-grid,
+  .video-grid[data-count='1'],
+  .video-grid[data-count='2'] {
     grid-template-columns: 1fr;
+  }
+  .hud__coords {
+    display: none;
   }
   .levels span.label {
     display: none;

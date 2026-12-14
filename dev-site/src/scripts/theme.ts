@@ -1,20 +1,27 @@
-// Color mode toggle, styled as a filter selector: the swatch swaps a solid accent for an
-// emission spectrum, and the label rolls over letter by letter like a split-flap display.
-
 const ROLL_STAGGER_MS = 28;
 const ROLL_MS = 320;
+const SWAP_MS = 110;
+
+type Tone = 'formal' | 'casual';
 
 export function initMode(): void {
   const toggle = document.querySelector<HTMLButtonElement>('.mode-toggle');
   if (!toggle) return;
   const label = toggle.querySelector<HTMLElement>('.mode-label');
-  const text = (mode: 'pro' | 'pop') =>
-    mode === 'pop' ? toggle.dataset.labelPop ?? 'pop' : toggle.dataset.labelPro ?? 'pro';
+  const nodes = [...document.querySelectorAll<HTMLElement>('[data-formal][data-casual]')];
+
+  const text = (tone: Tone) =>
+    tone === 'casual'
+      ? toggle.dataset.labelCasual ?? 'casual'
+      : toggle.dataset.labelFormal ?? 'formal';
+
   const fit = (s: string) => {
     if (label) label.style.width = `calc(${s.length} * (1ch + 0.08em))`;
   };
 
   let rollTimer = 0;
+  let swapTimer = 0;
+
   const roll = (from: string, to: string) => {
     if (!label) return;
     clearTimeout(rollTimer);
@@ -33,7 +40,7 @@ export function initMode(): void {
       label.appendChild(col);
     }
     fit(to);
-    void label.offsetWidth; // start the roll from the old letters
+    void label.offsetWidth;
     label.classList.add('is-rolling');
     rollTimer = window.setTimeout(() => {
       label.classList.remove('is-rolling');
@@ -41,23 +48,44 @@ export function initMode(): void {
     }, n * ROLL_STAGGER_MS + ROLL_MS + 40);
   };
 
-  const apply = (mode: 'pro' | 'pop', animate: boolean) => {
-    const prev = document.documentElement.dataset.mode === 'pop' ? 'pop' : 'pro';
-    document.documentElement.dataset.mode = mode;
-    toggle.setAttribute('aria-pressed', String(mode === 'pop'));
-    if (animate && prev !== mode) roll(text(prev), text(mode));
-    else if (label) {
-      label.textContent = text(mode);
-      fit(text(mode));
+  const applyCopy = (tone: Tone, animate: boolean) => {
+    clearTimeout(swapTimer);
+    const write = () => {
+      nodes.forEach((el) => {
+        const next = tone === 'casual' ? el.dataset.casual : el.dataset.formal;
+        if (next !== undefined) el.textContent = next;
+        el.classList.remove('is-tone-swapping');
+      });
+      window.dispatchEvent(new CustomEvent('fl:tonechange', { detail: { tone } }));
+    };
+
+    if (!animate) {
+      write();
+      return;
     }
-    try {
-      localStorage.setItem('fl-mode', mode);
-    } catch {
-    }
+
+    nodes.forEach((el) => el.classList.add('is-tone-swapping'));
+    swapTimer = window.setTimeout(write, SWAP_MS);
   };
 
-  apply(document.documentElement.dataset.mode === 'pop' ? 'pop' : 'pro', false);
+  const apply = (tone: Tone, animate: boolean) => {
+    const prev: Tone = document.documentElement.dataset.tone === 'casual' ? 'casual' : 'formal';
+    document.documentElement.dataset.tone = tone;
+    toggle.setAttribute('aria-pressed', String(tone === 'casual'));
+    if (animate && prev !== tone) {
+      roll(text(prev), text(tone));
+    } else if (label) {
+      label.textContent = text(tone);
+      fit(text(tone));
+    }
+    applyCopy(tone, animate && prev !== tone);
+    try {
+      localStorage.setItem('fl-tone', tone);
+    } catch {}
+  };
+
+  apply(document.documentElement.dataset.tone === 'casual' ? 'casual' : 'formal', false);
   toggle.addEventListener('click', () => {
-    apply(document.documentElement.dataset.mode === 'pop' ? 'pro' : 'pop', true);
+    apply(document.documentElement.dataset.tone === 'casual' ? 'formal' : 'casual', true);
   });
 }

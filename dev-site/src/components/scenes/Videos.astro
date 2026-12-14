@@ -1,10 +1,4 @@
 ---
-// Currently not rendered (commented out in Journey.astro). To bring it back:
-//   1. fill src/data/videos.ts with the real links and durations
-//   2. uncomment the import and <Videos /> in Journey.astro
-//   3. put 'TEM' back into nav.levels in src/i18n/en.ts and es.ts
-//   4. renumber AtomicEnd.astro to level-4 (id and data-level)
-//   5. set projects.focalLabel to 'recordings' / 'grabaciones' in the dictionaries
 import VideoCard from '../VideoCard.astro';
 import { videos } from '../../data/videos';
 import { t, type Locale } from '../../i18n';
@@ -28,9 +22,15 @@ const dict = t(locale);
     <header>
       <span class="lens-tag reveal">{dict.videos.lensTag}</span>
       <h2 class="reveal">{dict.videos.title}</h2>
-      <p class="subtitle reveal">{dict.videos.subtitle}</p>
+      <p
+        class="subtitle reveal tone-text"
+        data-formal={dict.videos.subtitle.formal}
+        data-casual={dict.videos.subtitle.casual}
+      >
+        {dict.videos.subtitle.formal}
+      </p>
     </header>
-    <div class="video-grid">
+    <div class="video-grid" data-count={videos.length}>
       {videos.map((video) => <VideoCard locale={locale} video={video} />)}
     </div>
     <div style="text-align:center">

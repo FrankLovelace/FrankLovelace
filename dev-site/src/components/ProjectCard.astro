@@ -9,6 +9,7 @@ interface Props {
 }
 const { locale, project } = Astro.props;
 const dict = t(locale);
+const desc = project.desc[locale];
 ---
 
 <article class="card reveal" data-kind={project.kind}>
@@ -16,7 +17,7 @@ const dict = t(locale);
     {project.title}
     <span class="kind">{project.kind}</span>
   </h3>
-  <p>{project.desc[locale]}</p>
+  <p class="tone-text" data-formal={desc.formal} data-casual={desc.casual}>{desc.formal}</p>
   <div class="tags">
     {project.tags.map((tag) => <span>{tag}</span>)}
   </div>
