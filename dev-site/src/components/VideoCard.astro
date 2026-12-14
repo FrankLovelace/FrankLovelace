@@ -16,13 +16,21 @@ const title = video.title[locale];
     class="vcard__screen noise scanlines"
     type="button"
     data-video-open
-    data-tiktok-id={video.tiktokId}
+    data-instagram-code={video.instagramCode}
     data-video-title={title}
     data-instagram-url={video.links.instagram ?? ''}
     data-tiktok-url={video.links.tiktok ?? ''}
     aria-label={`${dict.videos.play}: ${title}`}
   >
-    {video.poster && <img class="vcard__poster" src={video.poster} alt="" loading="lazy" />}
+    {video.poster && (
+      <img
+        class="vcard__poster"
+        src={video.poster}
+        alt=""
+        loading="lazy"
+        style={video.posterPos ? `object-position: ${video.posterPos}` : undefined}
+      />
+    )}
     <span class="rec">{dict.videos.rec}</span>
     <span class="vcard__play" aria-hidden="true"></span>
     <span class="timecode">{video.timecode}</span>

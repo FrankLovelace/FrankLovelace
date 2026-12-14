@@ -119,8 +119,8 @@ export function initVideoModal(): void {
 
   document.querySelectorAll<HTMLButtonElement>('[data-video-open]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = btn.dataset.tiktokId;
-      if (!id || !frameHost) return;
+      const code = btn.dataset.instagramCode;
+      if (!code || !frameHost) return;
       if (titleEl) titleEl.textContent = btn.dataset.videoTitle ?? '';
       if (igLink) {
         const href = btn.dataset.instagramUrl ?? '';
@@ -134,10 +134,11 @@ export function initVideoModal(): void {
       }
       frameHost.textContent = '';
       const iframe = document.createElement('iframe');
-      iframe.src = `https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?music_info=1&description=1&autoplay=1`;
+      iframe.src = `https://www.instagram.com/p/${encodeURIComponent(code)}/embed/`;
       iframe.title = btn.dataset.videoTitle ?? '';
-      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share';
+      iframe.allow = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share';
       iframe.allowFullscreen = true;
+      iframe.setAttribute('scrolling', 'no');
       iframe.setAttribute('frameborder', '0');
       frameHost.appendChild(iframe);
       document.documentElement.classList.add('has-modal');
