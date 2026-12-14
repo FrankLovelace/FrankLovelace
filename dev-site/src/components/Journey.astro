@@ -5,12 +5,13 @@ import Projects from './scenes/Projects.astro';
 import Videos from './scenes/Videos.astro';
 import AtomicEnd from './scenes/AtomicEnd.astro';
 import MagnificationHUD from './MagnificationHUD.astro';
-import type { Locale } from '../i18n';
+import { t, type Locale } from '../i18n';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
+const dict = t(locale);
 ---
 
 <div class="journey" data-journey-root>
@@ -27,6 +28,25 @@ const { locale } = Astro.props;
 </div>
 
 <MagnificationHUD locale={locale} />
+
+<dialog class="video-modal" data-video-modal>
+  <div class="video-modal__bar">
+    <span class="video-modal__title" data-video-modal-title></span>
+    <button
+      class="video-modal__close"
+      type="button"
+      data-video-modal-close
+      aria-label={dict.videos.close}
+    >
+      ×
+    </button>
+  </div>
+  <div class="video-modal__frame" data-video-modal-frame></div>
+  <div class="video-modal__foot">
+    <a data-video-modal-ig target="_blank" rel="noopener noreferrer">instagram ↗</a>
+    <a data-video-modal-tt target="_blank" rel="noopener noreferrer">tiktok ↗</a>
+  </div>
+</dialog>
 
 <script>
   import '../scripts/main';

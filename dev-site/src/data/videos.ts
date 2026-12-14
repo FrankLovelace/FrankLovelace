@@ -2,8 +2,10 @@ import type { Locale } from '../i18n';
 
 export interface Video {
   id: string;
+  tiktokId: string;
   title: Record<Locale, string>;
   timecode: string;
+  poster?: string;
   links: {
     instagram?: string;
     tiktok?: string;
@@ -13,6 +15,7 @@ export interface Video {
 export const videos: Video[] = [
   {
     id: 'rec-001',
+    tiktokId: '7714926898958126357',
     title: {
       en: 'The Lycurgus Cup: nanotechnology in the Roman Empire?',
       es: 'Copa de Licurgo: ¿nanotecnología en el Imperio romano?',
@@ -25,6 +28,7 @@ export const videos: Video[] = [
   },
   {
     id: 'rec-002',
+    tiktokId: '7716793674981543176',
     title: {
       en: 'Meet Richard Feynman',
       es: 'Conoce a Richard Feynman',
@@ -37,6 +41,7 @@ export const videos: Video[] = [
   },
   {
     id: 'rec-003',
+    tiktokId: '7717684380382104840',
     title: {
       en: 'Metamaterials',
       es: 'Metamateriales',

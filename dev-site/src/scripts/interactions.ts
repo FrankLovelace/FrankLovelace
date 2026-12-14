@@ -1,4 +1,3 @@
-/** Project filter chips + lazy CIF structure viewers. */
 import { buildModel, toXyz } from './bravais';
 
 export function initChips(): void {
@@ -23,17 +22,15 @@ interface SpinnableViewer {
   spin(axis: string | boolean, speed?: number): void;
 }
 const viewers: SpinnableViewer[] = [];
-let spinning = true;
+let spinning = false;
 
-/** Pause/resume the continuous re-render of every CIF viewer (they are expensive while offscreen). */
 export function setCifsSpinning(active: boolean): void {
   if (active === spinning) return;
   spinning = active;
   viewers.forEach((v) => (active ? v.spin('y', 0.4) : v.spin(false)));
 }
 
-/** Load 3Dmol.js and render the CIF structure inside a .cif-slot. */
-export async function loadCif(slot: HTMLElement): Promise<void> {
+export async function loadCif(slot: HTMLElement, spinNow = true): Promise<void> {
   if (loaded.has(slot)) return;
   loaded.add(slot);
 
@@ -87,7 +84,7 @@ export async function loadCif(slot: HTMLElement): Promise<void> {
     viewer.zoomTo();
     viewer.render();
     viewers.push(viewer);
-    if (spinning) viewer.spin('y', 0.4);
+    if (spinNow || spinning) viewer.spin('y', 0.4);
   } catch (err) {
     if (button) button.textContent = 'unavailable';
     console.error('CIF viewer failed:', err);
@@ -96,10 +93,55 @@ export async function loadCif(slot: HTMLElement): Promise<void> {
 
 export function initCifSlots(): void {
   document.querySelectorAll<HTMLElement>('.cif-slot[data-cif]').forEach((slot) => {
-    slot.querySelector('.cif-load')?.addEventListener('click', () => loadCif(slot));
+    slot.querySelector('.cif-load')?.addEventListener('click', () => loadCif(slot, true));
   });
 }
 
-export function autoLoadCifs(): void {
-  document.querySelectorAll<HTMLElement>('.cif-slot[data-cif]').forEach((slot) => loadCif(slot));
+export function initVideoModal(): void {
+  const modal = document.querySelector<HTMLDialogElement>('[data-video-modal]');
+  if (!modal) return;
+  const titleEl = modal.querySelector<HTMLElement>('[data-video-modal-title]');
+  const frameHost = modal.querySelector<HTMLElement>('[data-video-modal-frame]');
+  const closeBtn = modal.querySelector<HTMLButtonElement>('[data-video-modal-close]');
+  const igLink = modal.querySelector<HTMLAnchorElement>('[data-video-modal-ig]');
+  const ttLink = modal.querySelector<HTMLAnchorElement>('[data-video-modal-tt]');
+
+  const teardown = () => {
+    if (frameHost) frameHost.textContent = '';
+    document.documentElement.classList.remove('has-modal');
+  };
+
+  modal.addEventListener('close', teardown);
+  closeBtn?.addEventListener('click', () => modal.close());
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.close();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-video-open]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.tiktokId;
+      if (!id || !frameHost) return;
+      if (titleEl) titleEl.textContent = btn.dataset.videoTitle ?? '';
+      if (igLink) {
+        const href = btn.dataset.instagramUrl ?? '';
+        igLink.href = href;
+        igLink.hidden = !href;
+      }
+      if (ttLink) {
+        const href = btn.dataset.tiktokUrl ?? '';
+        ttLink.href = href;
+        ttLink.hidden = !href;
+      }
+      frameHost.textContent = '';
+      const iframe = document.createElement('iframe');
+      iframe.src = `https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?music_info=1&description=1&autoplay=1`;
+      iframe.title = btn.dataset.videoTitle ?? '';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share';
+      iframe.allowFullscreen = true;
+      iframe.setAttribute('frameborder', '0');
+      frameHost.appendChild(iframe);
+      document.documentElement.classList.add('has-modal');
+      modal.showModal();
+    });
+  });
 }

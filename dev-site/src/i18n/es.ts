@@ -79,6 +79,8 @@ const es: Dictionary = {
       casual: 'Videos cortos explicando nanociencia sin aburrir a nadie.',
     },
     watchOn: 'ver en',
+    play: 'reproducir video',
+    close: 'cerrar reproductor',
     rec: 'REC',
     focalLabel: 'publicaciones',
   },

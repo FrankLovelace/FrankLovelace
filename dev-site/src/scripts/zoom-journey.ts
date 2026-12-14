@@ -32,6 +32,7 @@ export interface JourneyNav {
 
 interface JourneyOptions {
   onLevel?: (level: number) => void;
+  onMotion?: (moving: boolean) => void;
 }
 
 interface HudRefs {
@@ -115,6 +116,10 @@ export function initJourney(opts: JourneyOptions = {}): JourneyNav | null {
   let lastLevel = -1;
   let ptrX = innerWidth / 2;
   let ptrY = innerHeight / 2;
+  let lastBarLabel = '';
+  let lastBarWidth = '';
+  let lastMagText = '';
+  let lastZone = '';
 
   const updateCoords = () => {
     if (!hud.coords) return;
@@ -140,25 +145,40 @@ export function initJourney(opts: JourneyOptions = {}): JourneyNav | null {
 
   const setLevelUi = (level: number, mag: number, grayness: number) => {
     currentMag = mag;
-    if (hud.mag) hud.mag.textContent = formatMag(mag);
+    const magText = formatMag(mag);
+    if (hud.mag && magText !== lastMagText) {
+      lastMagText = magText;
+      hud.mag.textContent = magText;
+    }
     const bar = computeScaleBar(mag);
-    if (hud.bar) hud.bar.textContent = bar.label;
-    if (hud.barTrack) hud.barTrack.style.width = `${bar.px.toFixed(1)}px`;
+    if (hud.bar && bar.label !== lastBarLabel) {
+      lastBarLabel = bar.label;
+      hud.bar.textContent = bar.label;
+    }
+    const barW = `${bar.px.toFixed(1)}px`;
+    if (hud.barTrack && barW !== lastBarWidth) {
+      lastBarWidth = barW;
+      hud.barTrack.style.width = barW;
+    }
     if (finePointer) updateCoords();
     if (hud.lens) hud.lens.textContent = lensNames[level] ?? '';
-    html.style.setProperty('--grayness', String(grayness));
-    html.dataset.zone = grayness > 0.5 ? 'gray' : 'light';
-    hud.links.forEach((a, i) =>
-      i === level ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'),
-    );
+    html.style.setProperty('--grayness', grayness.toFixed(4));
+    const zone = grayness > 0.5 ? 'gray' : 'light';
+    if (zone !== lastZone) {
+      lastZone = zone;
+      html.dataset.zone = zone;
+    }
     if (level !== lastLevel) {
       lastLevel = level;
+      hud.links.forEach((a, i) =>
+        i === level ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'),
+      );
       opts.onLevel?.(level);
     }
   };
 
   return html.dataset.journey === 'zoom'
-    ? initZoom(root, sceneEls, setLevelUi, hud, lensNames, finePointer)
+    ? initZoom(root, sceneEls, setLevelUi, hud, lensNames, finePointer, opts.onMotion)
     : initStatic(sceneEls, setLevelUi);
 }
 
@@ -193,6 +213,7 @@ function initZoom(
   hud: HudRefs,
   lensNames: string[],
   finePointer: boolean,
+  onMotion?: (moving: boolean) => void,
 ): JourneyNav {
   const track = root.querySelector<HTMLElement>('[data-track]')!;
   const stage = root.querySelector<HTMLElement>('[data-stage]')!;
@@ -224,9 +245,8 @@ function initZoom(
       scene.el.style.transform = '';
       scene.el.style.clipPath = '';
       scene.el.style.opacity = '';
-      scene.el.style.filter = '';
       scene.el.style.visibility = '';
-      scene.el.style.willChange = '';
+      scene.el.style.pointerEvents = '';
       if (scene.inner) {
         scene.inner.style.scale = '';
         const h = scene.inner.offsetHeight;
@@ -247,8 +267,17 @@ function initZoom(
 
   const ctx = canvas?.getContext('2d') ?? null;
 
-  const view = { T: 0, grayness: 0, p: 0, fx: W / 2, fy: H / 2, dirty: true };
+  const view = {
+    T: 0,
+    grayness: 0,
+    p: 0,
+    fx: W / 2,
+    fy: H / 2,
+    apertureR: 0,
+    dirty: true,
+  };
   const pan = { x: 0, y: 0, tx: 0, ty: 0 };
+  const focus = { x: W / 2, y: H / 2 };
 
   if (finePointer) {
     addEventListener(
@@ -291,17 +320,21 @@ function initZoom(
 
   const drawDepth = (energy: number) => {
     if (!ctx || !canvas) return;
-    const { T, grayness } = view;
+    const { T, grayness, p, apertureR } = view;
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
-    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
+    const cw = Math.round(W * dpr);
+    const ch = Math.round(H * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    const ox = view.fx + pan.x;
-    const oy = view.fy + pan.y;
+    const gx = W / 2 + pan.x;
+    const gy = H / 2 + pan.y;
+    const fx = focus.x + pan.x * 0.35;
+    const fy = focus.y + pan.y * 0.35;
 
     const casual = document.documentElement.dataset.tone === 'casual';
     const lr = casual ? 91 : 29;
@@ -319,59 +352,68 @@ function initZoom(
     const minorStep = majorStep / SUB;
 
     const gridAlpha = (0.04 + 0.11 * energy) * (1 - 0.15 * grayness);
-    drawGrid(ctx, ox, oy, minorStep, gridAlpha * 0.55 * smooth(frac), rgb);
-    drawGrid(ctx, ox, oy, majorStep, gridAlpha * (1 - 0.4 * frac), rgb);
+    drawGrid(ctx, gx, gy, minorStep, gridAlpha * 0.55 * smooth(frac), rgb);
+    drawGrid(ctx, gx, gy, majorStep, gridAlpha * (1 - 0.4 * frac), rgb);
 
-    const reticleAlpha = 0.06 + 0.24 * energy;
+    const reticleAlpha = 0.055 + 0.22 * energy;
     const maxR = Math.hypot(W, H) * 0.55;
     for (const baseR of [36, 144]) {
       const rad = baseR * Math.pow(SUB, frac);
       if (rad > maxR) continue;
       const ringFade = clamp(1 - rad / maxR, 0, 1);
       ctx.beginPath();
-      ctx.arc(ox, oy, rad, 0, Math.PI * 2);
+      ctx.arc(gx, gy, rad, 0, Math.PI * 2);
       ctx.lineWidth = 0.85;
       ctx.strokeStyle = `rgba(${rgb}, ${reticleAlpha * ringFade * (0.4 + 0.6 * energy)})`;
+      ctx.stroke();
+    }
+
+    if (p > 0.01 && p < 0.96 && apertureR > 4 && apertureR < Math.hypot(W, H) * 0.6) {
+      const rimAlpha = Math.sin(p * Math.PI) * (0.28 + 0.32 * energy);
+      ctx.beginPath();
+      ctx.arc(view.fx, view.fy, apertureR, 0, Math.PI * 2);
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = `rgba(${rgb}, ${rimAlpha})`;
       ctx.stroke();
     }
 
     if (energy > 0.006) {
       const axisLen = Math.min(W, H) * 0.42;
       ctx.beginPath();
-      ctx.moveTo(ox - axisLen, oy);
-      ctx.lineTo(ox + axisLen, oy);
-      ctx.moveTo(ox, oy - axisLen);
-      ctx.lineTo(ox, oy + axisLen);
+      ctx.moveTo(gx - axisLen, gy);
+      ctx.lineTo(gx + axisLen, gy);
+      ctx.moveTo(gx, gy - axisLen);
+      ctx.lineTo(gx, gy + axisLen);
       for (let d = minorStep; d <= axisLen; d += minorStep) {
         const isMajor = Math.abs(d % majorStep) < 1 || Math.abs((d % majorStep) - majorStep) < 1;
         const tick = isMajor ? 5 : 2.5;
-        ctx.moveTo(ox + d, oy - tick);
-        ctx.lineTo(ox + d, oy + tick);
-        ctx.moveTo(ox - d, oy - tick);
-        ctx.lineTo(ox - d, oy + tick);
-        ctx.moveTo(ox - tick, oy + d);
-        ctx.lineTo(ox + tick, oy + d);
-        ctx.moveTo(ox - tick, oy - d);
-        ctx.lineTo(ox + tick, oy - d);
+        ctx.moveTo(gx + d, gy - tick);
+        ctx.lineTo(gx + d, gy + tick);
+        ctx.moveTo(gx - d, gy - tick);
+        ctx.lineTo(gx - d, gy + tick);
+        ctx.moveTo(gx - tick, gy + d);
+        ctx.lineTo(gx + tick, gy + d);
+        ctx.moveTo(gx - tick, gy - d);
+        ctx.lineTo(gx + tick, gy - d);
       }
       ctx.lineWidth = 0.8;
-      ctx.strokeStyle = `rgba(${rgb}, ${0.22 * energy})`;
+      ctx.strokeStyle = `rgba(${rgb}, ${0.2 * energy})`;
       ctx.stroke();
 
       const innerV = Math.min(W, H) * 0.36;
       const outerV = Math.hypot(W, H) * 0.58;
-      const vig = ctx.createRadialGradient(ox, oy, innerV, ox, oy, outerV);
+      const vig = ctx.createRadialGradient(gx, gy, innerV, gx, gy, outerV);
       const vr = Math.round(lerp(15, 4, grayness));
       const vg = Math.round(lerp(23, 5, grayness));
       const vb = Math.round(lerp(42, 8, grayness));
-      const vAlpha = energy * lerp(0.18, 0.48, grayness);
+      const vAlpha = energy * lerp(0.16, 0.44, grayness);
       vig.addColorStop(0, `rgba(${vr}, ${vg}, ${vb}, 0)`);
       vig.addColorStop(1, `rgba(${vr}, ${vg}, ${vb}, ${vAlpha})`);
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, W, H);
     }
 
-    drawDiffraction({ ctx, W, H, cx: ox, cy: oy, energy, grayness, p: view.p, T });
+    drawDiffraction({ ctx, W, H, cx: fx, cy: fy, energy, grayness, p, T });
   };
 
   const apply = (T: number) => {
@@ -386,10 +428,9 @@ function initZoom(
         scene.el.style.transform = '';
         scene.el.style.clipPath = '';
         scene.el.style.opacity = '';
-        scene.el.style.filter = '';
         scene.el.style.zIndex = '';
         scene.el.style.visibility = '';
-        scene.el.style.willChange = '';
+        scene.el.style.pointerEvents = '';
       }
     });
 
@@ -400,28 +441,24 @@ function initZoom(
     const Fx = lerp(cur.fx, W / 2, drift);
     const Fy = lerp(cur.fy, H / 2, drift);
 
-    const outT = clamp((p - 0.06) / 0.72, 0, 1);
+    const outT = clamp((p - 0.06) / 0.7, 0, 1);
     const fade = 1 - smooth(outT);
     const EPS = 0.001;
     if (fade <= 0.004) {
       cur.el.style.visibility = 'hidden';
       cur.el.style.opacity = '0';
-      cur.el.style.filter = '';
+      cur.el.style.pointerEvents = 'none';
     } else {
       cur.el.style.visibility = '';
       cur.el.style.opacity = String(fade);
       cur.el.style.clipPath = 'none';
+      cur.el.style.pointerEvents = p > 0.25 ? 'none' : '';
       if (p <= EPS) {
         cur.el.style.transform = '';
         cur.el.style.transformOrigin = '';
-        cur.el.style.filter = '';
-        cur.el.style.willChange = 'auto';
       } else {
-        const outBlur = outT * 6.5;
-        cur.el.style.willChange = '';
         cur.el.style.transformOrigin = `${cur.fx}px ${cur.fy}px`;
         cur.el.style.transform = `translate3d(${Fx - cur.fx}px, ${Fy - cur.fy}px, 0) scale(${Z})`;
-        cur.el.style.filter = outBlur > 0.15 ? `blur(${outBlur.toFixed(2)}px)` : '';
       }
     }
     cur.el.style.zIndex = '1';
@@ -433,31 +470,28 @@ function initZoom(
       p < 0.84
         ? lerp(cur.r0 * ZMAX, capR, smooth(p / 0.84))
         : lerp(capR, cover * 1.25, smooth((p - 0.84) / 0.16));
+
     if (p <= EPS) {
-      next.el.style.visibility = 'hidden';
+      next.el.style.visibility = '';
       next.el.style.opacity = '0';
-      next.el.style.filter = '';
-      next.el.style.transform = '';
-      next.el.style.clipPath = '';
-      next.el.style.willChange = 'auto';
+      next.el.style.pointerEvents = 'none';
+      next.el.style.transformOrigin = '50% 50%';
+      next.el.style.transform = `translate3d(${Fx - W / 2}px, ${Fy - H / 2}px, 0) scale(${s})`;
+      next.el.style.clipPath = `circle(${rLocal}px at 50% 50%)`;
     } else if (p >= 1 - EPS) {
       next.el.style.visibility = '';
       next.el.style.opacity = '1';
+      next.el.style.pointerEvents = '';
       next.el.style.transform = '';
       next.el.style.transformOrigin = '';
-      next.el.style.filter = '';
-      next.el.style.willChange = 'auto';
       next.el.style.clipPath = 'none';
     } else {
-      const inFocus = clamp((p - 0.14) / 0.74, 0, 1);
-      const inBlur = (1 - smooth(inFocus)) * 5;
       next.el.style.visibility = '';
-      next.el.style.opacity = String(clamp(p / 0.08, 0, 1));
-      next.el.style.willChange = '';
+      next.el.style.opacity = String(clamp(p / 0.1, 0, 1));
+      next.el.style.pointerEvents = p < 0.75 ? 'none' : '';
       next.el.style.transformOrigin = '50% 50%';
       next.el.style.transform = `translate3d(${Fx - W / 2}px, ${Fy - H / 2}px, 0) scale(${s})`;
       next.el.style.clipPath = p > 0.96 ? 'none' : `circle(${rLocal}px at 50% 50%)`;
-      next.el.style.filter = inBlur > 0.15 ? `blur(${inBlur.toFixed(2)}px)` : '';
     }
     next.el.style.zIndex = '2';
 
@@ -469,38 +503,63 @@ function initZoom(
     setLevelUi(level, mag, grayness);
     if (hud.lens) hud.lens.textContent = lensNames[p > 0.5 ? seg + 1 : seg] ?? '';
 
-    Object.assign(view, { T, grayness, p, fx: Fx, fy: Fy, dirty: true });
+    Object.assign(view, {
+      T,
+      grayness,
+      p,
+      fx: Fx,
+      fy: Fy,
+      apertureR: rLocal * s,
+      dirty: true,
+    });
   };
 
   let energy = 0;
   let lastT = 0;
+  let wasMoving = false;
   gsap.ticker.add((_time, deltaMs) => {
-    const dt = Math.min(deltaMs / 1000, 0.1) || 0.016;
+    const dt = clamp((deltaMs || 16) / 1000, 0.008, 0.05);
     const speed = Math.abs(view.T - lastT) / dt;
     lastT = view.T;
-    const target = clamp(speed / 0.8, 0, 1);
-    energy += (target - energy) * (1 - Math.exp(-(target > energy ? 14 : 3.2) * dt));
+    const target = clamp(speed / 0.85, 0, 1);
+    energy += (target - energy) * (1 - Math.exp(-(target > energy ? 8 : 3.2) * dt));
     if (energy < 0.002) energy = 0;
 
-    const panEase = 1 - Math.exp(-8 * dt);
+    const moving = energy > 0.08;
+    if (moving !== wasMoving) {
+      wasMoving = moving;
+      onMotion?.(moving);
+    }
+
+    const ease = 1 - Math.exp(-9 * dt);
+    const fdx = view.fx - focus.x;
+    const fdy = view.fy - focus.y;
+    const focusMoving = Math.abs(fdx) > 0.1 || Math.abs(fdy) > 0.1;
+    if (focusMoving) {
+      focus.x += fdx * ease;
+      focus.y += fdy * ease;
+    }
+
     const dx = pan.tx - pan.x;
     const dy = pan.ty - pan.y;
     const panMoving = Math.abs(dx) > 0.04 || Math.abs(dy) > 0.04;
     if (panMoving) {
-      pan.x += dx * panEase;
-      pan.y += dy * panEase;
+      pan.x += dx * ease;
+      pan.y += dy * ease;
       if (sampleEl) {
         sampleEl.style.setProperty('--stage-x', `${(pan.x * 0.7).toFixed(2)}px`);
         sampleEl.style.setProperty('--stage-y', `${(pan.y * 0.7).toFixed(2)}px`);
       }
     }
 
-    if (!view.dirty && energy === 0 && !panMoving) return;
-    view.dirty = energy > 0 || panMoving;
+    if (!view.dirty && energy === 0 && !panMoving && !focusMoving) return;
+    view.dirty = energy > 0 || panMoving || focusMoving;
     drawDepth(energy);
   });
 
   measure();
+  focus.x = scenes[0].fx;
+  focus.y = scenes[0].fy;
 
   const trigger = ScrollTrigger.create({
     trigger: track,
@@ -514,10 +573,12 @@ function initZoom(
   });
 
   apply(0);
-  setTimeout(() => {
-    measure();
-    apply(trigger.progress * (N - 1));
-  }, 1300);
+  document.fonts?.ready.then(() => {
+    if (scrollY === 0) {
+      measure();
+      apply(trigger.progress * (N - 1));
+    }
+  });
 
   const hashLevel = location.hash.match(/^#level-(\d+)$/)?.[1];
   if (hashLevel) {

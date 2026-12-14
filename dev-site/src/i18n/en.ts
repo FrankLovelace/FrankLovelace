@@ -82,6 +82,8 @@ export default {
       casual: 'Short videos explaining nanoscience without putting anyone to sleep.',
     },
     watchOn: 'watch on',
+    play: 'play video',
+    close: 'close player',
     rec: 'REC',
     focalLabel: 'publications',
   },
